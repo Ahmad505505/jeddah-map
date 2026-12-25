@@ -86,7 +86,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 #gate input:focus{border-color:#8a6a1f;outline:0}
 #gate button{width:100%!important;display:block;height:50px;border:0;border-radius:10px;background:#1d1b16;color:#f3d27a;font-size:18px;font-weight:800;margin-top:8px;cursor:pointer;font-family:inherit}
 #gate .err{color:#b3261e;font-size:14px;min-height:18px;margin-top:4px}
-#locp{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9998;background:#fffdf6;border:1px solid #d8d0bc;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.3);padding:14px;width:min(380px,calc(100% - 24px));display:none;text-align:center;font-size:15px}
+#locwrap{position:fixed;inset:0;z-index:9998;background:rgba(20,18,14,.92);display:none;align-items:center;justify-content:center;padding:16px}
+#locp{position:relative;background:#fffdf6;border:1px solid #d8d0bc;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.3);padding:20px 16px;width:min(400px,100%);display:block;text-align:center;font-size:15.5px;line-height:1.7}
+#locp .lerr{color:#b3261e;font-size:14px;margin-top:8px;display:none}
 #locp b{display:block;font-size:17px;margin-bottom:4px}
 #locp .bt{display:flex;gap:8px;margin-top:10px}#locp button{flex:1;height:44px;border-radius:10px;border:1px solid #d8d0bc;background:#fff;font-weight:700;font-size:15px;cursor:pointer;font-family:inherit}
 #locp button.y{background:#1d1b16;color:#f3d27a;border:0}
@@ -112,7 +114,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
   <div class="tg"><button id="tgH" class="tgh" aria-expanded="true"></button><button id="tD" aria-pressed="false"><i></i>حدود الأحياء</button><button id="tP" aria-pressed="true"><i></i>حدود الأجزاء</button></div>
   <div class="leg" id="leg"></div>
   <div id="info" role="dialog" aria-live="polite"></div>
-  <div id="locp" role="dialog" aria-labelledby="lpt"><b id="lpt">📍 تسمح لنا نعرف موقعك؟</b>نعرض لك مكانك على الخريطة والقطع القريبة منك، ونحفظ موقعك مع بياناتك عشان نرسل لك عروض قريبة منك.<div class="bt"><button class="y" id="locY">مشاركة الموقع</button><button id="locN">لا، شكرًا</button></div></div>
+  <div id="locwrap"><div id="locp" role="dialog" aria-modal="true" aria-labelledby="lpt"><b id="lpt">📍 شارك موقعك لتصفح الخريطة</b>لتصفح الخريطة نحتاج موقعك. نعرض لك مكانك على الخريطة والقطع القريبة منك، ونحفظ موقعك مع بياناتك لنرسل لك عروضًا قريبة منك.<div class="lerr" id="lerr"></div><div class="bt"><button class="y" id="locY">مشاركة الموقع</button></div></div></div>
   <div id="gate" role="dialog" aria-modal="true" aria-labelledby="gt"><form class="card" id="gf" novalidate>
    <img src="logo.png" alt="شعار أرسان الحجاز العقارية">
    <h2 id="gt">شركة أرسان الحجاز العقارية</h2><p class="sub">خريطة أحياء جدة — سجّل دخولك لتصفح الخريطة</p>
@@ -120,7 +122,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
    <input id="gp" type="tel" inputmode="numeric" autocomplete="tel" placeholder="رقم الجوال (05xxxxxxxx)" dir="ltr" style="text-align:center" required>
    <div class="err" id="ge"></div>
    <button type="submit">دخول الخريطة</button>
-   <div class="pv">بدخولك نحفظ اسمك ورقم جوالك، والأحياء والقطع التي تبحث عنها في الخريطة، وموقعك إذا سمحت بمشاركته، لنتواصل معك بعروض تناسبك. لا نجمع أي بيانات من خارج الخريطة.</div>
+   <div class="pv">بدخولك نحفظ اسمك ورقم جوالك، والأحياء والقطع التي تبحث عنها في الخريطة، وموقعك، لنتواصل معك بعروض تناسبك. لا نجمع أي بيانات من خارج الخريطة.</div>
   </form></div>
   <div id="busy">جاري تحميل القطع…</div>
   <div id="msg">اسحب للتنقل، وكبّر لرؤية القطع وأرقامها، واضغط على أي قطعة</div>
@@ -277,15 +279,16 @@ function flushLog(){if(!LQ.length||!SHEET_URL){LQ=[];return}var body=JSON.string
 addEventListener('pagehide',flushLog);document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')flushLog()});
 function normPhone(v){v=String(v||'').replace(/[٠-٩]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.indexOf(d)}).replace(/\D/g,'');if(/^9665\d{8}$/.test(v))v='0'+v.slice(3);if(/^5\d{8}$/.test(v))v='0'+v;return /^05\d{8}$/.test(v)?v:''}
 
-function getLoc(ask){if(!navigator.geolocation)return;navigator.geolocation.getCurrentPosition(function(p){var la=p.coords.latitude,lo=p.coords.longitude,ac=Math.round(p.coords.accuracy||0);
-  logEv('الموقع',la.toFixed(6)+','+lo.toFixed(6)+' — دقة '+ac+' م — https://www.google.com/maps?q='+la.toFixed(6)+','+lo.toFixed(6));flushLog();
+function getLoc(ask){if(!navigator.geolocation){locBlock('متصفحك ما يدعم تحديد الموقع. افتح الرابط من متصفح ثاني مثل سفاري أو كروم.');return}navigator.geolocation.getCurrentPosition(function(p){var la=p.coords.latitude,lo=p.coords.longitude,ac=Math.round(p.coords.accuracy||0);
+  $('locwrap').style.display='none';try{localStorage.setItem('arsan_loc','yes')}catch(_){}logEv('الموقع',la.toFixed(6)+','+lo.toFixed(6)+' — دقة '+ac+' م — https://www.google.com/maps?q='+la.toFixed(6)+','+lo.toFixed(6));flushLog();
   try{var u=ll2utm(la,lo),x=u[0]-GX,y=GY-u[1];meP=[x,y];if(ask&&x>-5000&&y>-5000&&x<IX.W+5000&&y<IX.H+5000){s=Math.max(s,0.8);focus=[x,y];tx=W/2-x*s;ty=H/2-y*s;msg('📍 موقعك على الخريطة')}draw()}catch(_){}
- },function(){logEv('الموقع','رفض المتصفح مشاركة الموقع');try{localStorage.setItem('arsan_loc','no')}catch(_){}},{enableHighAccuracy:true,timeout:15000,maximumAge:600000})}
+ },function(er){logEv('الموقع','لم يشارك الموقع ('+(er&&er.code===1?'رفض الإذن':'تعذّر تحديده')+')');try{localStorage.removeItem('arsan_loc')}catch(_){}
+  locBlock(er&&er.code===1?'تم رفض إذن الموقع. فعّله من إعدادات المتصفح:<br><small>آيفون: الإعدادات ← سفاري ← الموقع ← سماح · أندرويد: اضغط 🔒 بجانب الرابط ← الأذونات ← الموقع ← سماح</small><br>ثم اضغط «حاول مرة ثانية».':'ما قدرنا نحدد موقعك. تأكد إن خدمة الموقع (GPS) شغالة في جوالك، ثم اضغط «حاول مرة ثانية».')},{enableHighAccuracy:true,timeout:15000,maximumAge:600000})}
+function locBlock(err){$('locwrap').style.display='flex';var e=$('lerr');if(err){e.style.display='block';e.innerHTML=err}else e.style.display='none';
+ $('locY').disabled=false;$('locY').textContent=err?'حاول مرة ثانية':'مشاركة الموقع';
+ $('locY').onclick=function(){$('locY').disabled=true;$('locY').textContent='جاري تحديد الموقع…';getLoc(true)}}
 function locInit(){var st=null;try{st=localStorage.getItem('arsan_loc')}catch(_){}
- if(st==='yes'){getLoc(false);return}if(st==='no')return;
- setTimeout(function(){$('locp').style.display='block'},1500);
- $('locY').onclick=function(){$('locp').style.display='none';try{localStorage.setItem('arsan_loc','yes')}catch(_){}getLoc(true)};
- $('locN').onclick=function(){$('locp').style.display='none';try{localStorage.setItem('arsan_loc','no')}catch(_){}logEv('الموقع','اختار عدم مشاركة الموقع')}}
+ if(st==='yes'){getLoc(false);return}locBlock('')}
 function gateInit(){var g=$('gate');if(VIS&&VIS.n&&VIS.p){if(FROM)return;logEv('فتح الخريطة',navigator.userAgent.slice(0,120));locInit();return}
  g.style.display='flex';setTimeout(function(){try{$('gn').focus()}catch(_){}},200);
  $('gf').onsubmit=function(e){e.preventDefault();var n=$('gn').value.trim(),p=normPhone($('gp').value);
