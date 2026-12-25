@@ -251,7 +251,8 @@ function inPoly(x,y,rings){var c=false;for(var r=0;r<rings.length;r++){var f=rin
 // ---------- info ----------
 function planName(i){var p=IX.plans[i];return p?p.p:''}
 function dName(id){for(var i=0;i<IX.dists.length;i++)if(IX.dists[i].id===id)return IX.dists[i].n;return ''}
-function show(q){sel=q;try{logEv('فتح قطعة','قطعة '+q.n+' — مخطط '+planName(q.pl)+(q.pt?' — جزء '+q.pt:'')+' — حي '+dName(q.d)+' — '+q.a+' م²')}catch(_){}var ll=w2ll(q.cx,q.cy),lat=ll[0].toFixed(6),lon=ll[1].toFixed(6),u='https://www.google.com/maps/search/?api=1&query='+lat+','+lon;
+function detOf(q){return 'قطعة '+q.n+' — مخطط '+planName(q.pl)+(q.pt?' — جزء '+q.pt:'')+' — حي '+dName(q.d)+' — '+q.a+' م²'}
+function show(q){sel=q;try{if(quiet)quiet=false;else logEv('فتح قطعة',detOf(q))}catch(_){}var ll=w2ll(q.cx,q.cy),lat=ll[0].toFixed(6),lon=ll[1].toFixed(6),u='https://www.google.com/maps/search/?api=1&query='+lat+','+lon;
   var use=IX.codes[q.code][1]||CL[q.c][1],pn=planName(q.pl),pr=IX.plans[q.pl];
   $('info').innerHTML='<button class="x" aria-label="إغلاق">×</button><button class="fd" aria-label="طي أو فتح التفاصيل"></button><b class="t">قطعة '+esc(q.n||'بدون رقم')+'</b><div class="sum">مخطط '+esc(pn||'—')+(q.pt?' · جزء '+esc(q.pt):'')+' · '+Number(q.a).toLocaleString('en-US')+' م²</div><div class="bd"><table>'+
    '<tr><td>المخطط</td><td>'+esc(pn||'—')+(pr&&pr.nm&&pr.nm.trim()?'<br><small>'+esc(pr.nm)+'</small>':'')+'</td></tr>'+(q.pt?'<tr><td>الجزء</td><td><b>'+esc(q.pt)+'</b></td></tr>':'')+(pr&&pr.al?'<tr><td>القسم</td><td>'+esc(pr.al)+'</td></tr>':'')+
@@ -269,6 +270,8 @@ var SHEET_URL='https://script.google.com/macros/s/AKfycbxDGP6dTUn6ob05ohfD6seTfM
 var VIS=null,LQ=[],LT=null;try{VIS=JSON.parse(localStorage.getItem('arsan_vis')||'null')}catch(_){}
 function sid(){return Math.random().toString(36).slice(2,10)+Date.now().toString(36)}
 var SES=sid();
+// رابط قادم من جدول الزوار: #r=تفاصيل القطعة — لا يُسجَّل كزيارة جديدة
+var quiet=false,FROM='';try{var _r=location.hash.match(/^#r=(.+)$/);if(_r)FROM=decodeURIComponent(_r[1])}catch(_){}
 function logEv(ev,det){if(!VIS)return;LQ.push({t:new Date().toISOString(),vid:VIS.id,ses:SES,name:VIS.n,phone:VIS.p,ev:ev,det:det||''});if(LT)clearTimeout(LT);LT=setTimeout(flushLog,4000)}
 function flushLog(){if(!LQ.length||!SHEET_URL){LQ=[];return}var body=JSON.stringify({rows:LQ});LQ=[];try{if(navigator.sendBeacon&&navigator.sendBeacon(SHEET_URL,new Blob([body],{type:'text/plain'})))return}catch(_){}try{fetch(SHEET_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:body,keepalive:true})}catch(_){}}
 addEventListener('pagehide',flushLog);document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')flushLog()});
@@ -283,7 +286,7 @@ function locInit(){var st=null;try{st=localStorage.getItem('arsan_loc')}catch(_)
  setTimeout(function(){$('locp').style.display='block'},1500);
  $('locY').onclick=function(){$('locp').style.display='none';try{localStorage.setItem('arsan_loc','yes')}catch(_){}getLoc(true)};
  $('locN').onclick=function(){$('locp').style.display='none';try{localStorage.setItem('arsan_loc','no')}catch(_){}logEv('الموقع','اختار عدم مشاركة الموقع')}}
-function gateInit(){var g=$('gate');if(VIS&&VIS.n&&VIS.p){logEv('فتح الخريطة',navigator.userAgent.slice(0,120));locInit();return}
+function gateInit(){var g=$('gate');if(VIS&&VIS.n&&VIS.p){if(FROM)return;logEv('فتح الخريطة',navigator.userAgent.slice(0,120));locInit();return}
  g.style.display='flex';setTimeout(function(){try{$('gn').focus()}catch(_){}},200);
  $('gf').onsubmit=function(e){e.preventDefault();var n=$('gn').value.trim(),p=normPhone($('gp').value);
   if(n.length<2){$('ge').textContent='اكتب اسمك';return}if(!p){$('ge').textContent='اكتب رقم جوال صحيح يبدأ بـ 05';return}
@@ -316,6 +319,14 @@ function search(did,pl,num,pt){num=norm(num);pt=pt||'';var ids=did?[did]:(pl!=='
     if(res.length===1){goto(res[0]);msg('قطعة '+num);return}
     window.__res=res;note('<b>لقيت '+res.length+' قطع بالرقم '+esc(num)+'</b><br><small>اختر القطعة:</small>'+res.slice(0,40).map(function(q,i){return '<button class="res" data-i="'+i+'">قطعة '+esc(q.n)+' — مخطط '+esc(planName(q.pl))+(q.pt?' — الجزء '+esc(q.pt):'')+' — '+esc(dName(q.d))+' — '+Number(q.a).toLocaleString('en-US')+' م²</button>'}).join(''));
     [].forEach.call($('info').querySelectorAll('.res'),function(b){b.onclick=function(){goto(window.__res[+b.dataset.i])}})})}
+function openRow(t){function c(x){return String(x).replace(/\s+/g,' ').trim()}function na(x){return c(x).replace(/ — [\d.]+ م²$/,'')}
+  t=c(t);var b=na(t),ids=IX.dists.filter(function(d){return b.slice(-(c(d.n).length+6))===' — حي '+c(d.n)}).map(function(d){return d.id});
+  if(!ids.length){note('ما قدرت أحدد الحي من هذا الرابط');return}
+  msg('جاري فتح القطعة…');ensure(ids,function(){var ex=[],nr=[];ids.forEach(function(id){var P=D[id];if(!P||!P.ok)return;P.p.forEach(function(q){var k=c(detOf(q));if(k===t)ex.push(q);else if(na(k)===b)nr.push(q)})});
+    var res=ex.length?ex:nr;if(!res.length){note('ما لقيت القطعة:<br>'+esc(t));msg('ما لقيت القطعة');return}
+    if(res.length===1){quiet=true;goto(res[0]);msg('قطعة '+res[0].n);return}
+    window.__res=res;note('<b>فيه '+res.length+' قطع بنفس البيانات</b><br><small>اختر القطعة:</small>'+res.slice(0,40).map(function(q,i){return '<button class="res" data-i="'+i+'">'+esc(detOf(q))+'</button>'}).join(''));
+    [].forEach.call($('info').querySelectorAll('.res'),function(x){x.onclick=function(){quiet=true;goto(window.__res[+x.dataset.i])}})})}
 function resolveSP(t){t=String(t||'').trim();if(!t)return null;if(OPT[t])return OPT[t];var did=$('sd').value,best=null,at=an(t);IX.dists.slice().sort(function(x,y){return y.n.length-x.n.length}).some(function(d){var dn=an(d.n),dn2=dn.replace(/^ال/,'');var m=at.indexOf(dn)>=0?dn:(dn2.length>2&&new RegExp('(^|\\s)'+dn2+'(\\s|$)').test(at)?dn2:'');if(m){at=at.replace(m,' ');did=d.id;return true}});at=at.replace(/(^|\s)(ال)?حي(?=\s|$)/g,' ');if(!at.trim())return did?{dist:did}:null;var k=nk(at);
   function ok(ds){return !did||ds.indexOf(did)>=0}
   for(var i=0;i<PARTS.length;i++){var P=PARTS[i];if(!ok(P.d))continue;if(nk(P.lab)===k||nk(P.lab+IX.plans[P.pl].p)===k||nk(IX.plans[P.pl].p+P.lab)===k||(IX.plans[P.pl].al&&nk(IX.plans[P.pl].al+P.lab)===k))return {pl:P.pl,pt:P.lab}}
@@ -376,6 +387,7 @@ function boot(ix){IX=ix;GX=ix.G[0];GY=ix.G[1];OVM=ix.ov.mpp;ALL=[0,0,ix.W,ix.H];
   $('dq').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();if(!this.value.trim())return;var M=dMatch(this.value);if(M.length){goDist(M[0].id);this.blur()}else msg('ما لقيت حي بهذا الاسم')}});
   $('chips').onclick=function(e){var b=e.target.closest('button');if(!b)return;[].forEach.call(this.children,function(x){x.classList.toggle('on',x===b)});var id=b.dataset.d;hiD=id==='all'?'':id;if(id!=='all')logEv('فتح حي',b.textContent);if(id==='all'){$('sd').value='';fillPlans('');fit(ALL)}else{$('sd').value=id;fillPlans(id);fit(ix.dists.filter(function(x){return x.id===id})[0].bb,20)}};
   fillPlans('');ready=true;resize();fit(ALL);
+  if(FROM){openRow(FROM);return}
   var h=location.hash.match(/^#q-(\d+)-(\d+)-(.+)$/);if(h){var nn=h[3].replace(/_+/g,' ').trim();$('sd').value=h[1];fillPlans(h[1]);$('q').value=/^\d+$/.test(nn)?nn:'';if(/^\d+$/.test(nn))search(h[1],h[2],nn)}}
 var img=new Image();img.onload=function(){ov=img;setP(1);draw()};img.src='ov.webp';
 var xhr=new XMLHttpRequest();xhr.open('GET','index.json?v=1');xhr.responseType='text';
