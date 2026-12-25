@@ -260,7 +260,7 @@ function show(q){sel=q;try{logEv('فتح قطعة','قطعة '+q.n+' — مخط�
   draw()}
 function msg(t){$('msg').textContent=t}
 /* ---------- visitor log (Google Sheets) ---------- */
-var SHEET_URL='';
+var SHEET_URL='https://script.google.com/macros/s/AKfycbxDGP6dTUn6ob05ohfD6seTfMarIuWYABXRVBII_jkPM5bhZxfXI9lr9YG_ezly8MEphA/exec';
 var VIS=null,LQ=[],LT=null;try{VIS=JSON.parse(localStorage.getItem('arsan_vis')||'null')}catch(_){}
 function sid(){return Math.random().toString(36).slice(2,10)+Date.now().toString(36)}
 var SES=sid();
